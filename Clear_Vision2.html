@@ -1,0 +1,269 @@
+ <!DOCTYPE html>
+
+<html>
+
+<head>
+
+  <title>Clear Vision - Trace Number 2</title>
+
+  <style>
+
+    body { 
+
+      font-family: Arial, sans-serif; 
+
+      background: #0a0f1c; 
+
+      color: #00ffcc; 
+
+      text-align:center; 
+
+      margin:0; 
+
+      padding:20px; 
+
+    }
+
+    .container { 
+
+      max-width:900px; 
+
+      margin:auto; 
+
+      display:flex; 
+
+      flex-wrap:wrap; 
+
+      justify-content:center; 
+
+      gap:20px; 
+
+    }
+
+    .box { 
+
+      border:3px solid; 
+
+      padding:20px; 
+
+      margin:10px; 
+
+      border-radius:15px; 
+
+      width:400px; 
+
+      min-height:340px; 
+
+    }
+
+    .ai-box { border-color:#00ccff; background:#001122; }
+
+    .game-box { border-color:#00ff88; background:#001a0f; }
+
+    svg { background:#112233; border-radius:15px; }
+
+    h1 { color: #00ffcc; }
+
+  </style>
+
+</head>
+
+<body>
+
+  <h1>🧠 Clear Vision</h1>
+
+  <p>Trace the Squarish Number 2 - 6 Points</p>
+
+  <div class="container">
+
+    <div class="box ai-box">
+
+      <h2>🤖 AI Teacher</h2>
+
+      <p id="aiMsg" style="font-size:18px; min-height:100px;">Waiting for Arduino...</p>
+
+    </div>
+
+    <div class="box game-box">
+
+      <h2>🎮 Trace Squarish Number 2</h2>
+
+      <p id="status">Step 1 / 6 | Score: 0</p>
+
+      <svg id="drawing" width="340" height="240" viewBox="0 0 340 240"></svg>
+
+    </div>
+
+  </div>
+
+  <button onclick="connectSerial()" style="padding:15px 30px; font-size:18px; background:#00ff88; color:black; border:none; border-radius:10px; margin-top:20px;">
+
+    Connect to Arduino Uno
+
+  </button>
+
+  <script>
+
+    let port, currentStep = 1;
+
+    // Squarish Number 2 - 6 points
+
+    const points = [
+
+      {x: 70,  y: 60,  num: "1"},   // Top left
+
+      {x: 270, y: 60,  num: "2"},   // Top right
+
+      {x: 270, y: 125, num: "3"},   // Middle right
+
+      {x: 70,  y: 125, num: "4"},   // Middle left
+
+      {x: 70,  y: 190, num: "5"},   // Bottom left
+
+      {x: 270, y: 190, num: "6"}    // Bottom right
+
+    ];
+
+    function drawPath() {
+
+      const svg = document.getElementById('drawing');
+
+      svg.innerHTML = '';
+
+      // Lines - green if completed, grey if not
+
+      for (let i = 0; i < points.length - 1; i++) {
+
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+
+        line.setAttribute("x1", points[i].x);
+
+        line.setAttribute("y1", points[i].y);
+
+        line.setAttribute("x2", points[i+1].x);
+
+        line.setAttribute("y2", points[i+1].y);
+
+        line.setAttribute("stroke", i < currentStep-1 ? "#00ff88" : "#555555");
+
+        line.setAttribute("stroke-width", "10");
+
+        line.setAttribute("stroke-linecap", "round");
+
+        svg.appendChild(line);
+
+      }
+
+      // Dots
+
+      for (let i = 0; i < points.length; i++) {
+
+        const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+
+        circle.setAttribute("cx", points[i].x);
+
+        circle.setAttribute("cy", points[i].y);
+
+        circle.setAttribute("r", "22");
+
+        if (i < currentStep - 1) circle.setAttribute("fill", "#00ff88");      // completed
+
+        else if (i === currentStep - 1) circle.setAttribute("fill", "#ffff00"); // current
+
+        else circle.setAttribute("fill", "#888888");                           // pending
+
+        svg.appendChild(circle);
+
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+
+        text.setAttribute("x", points[i].x);
+
+        text.setAttribute("y", points[i].y + 7);
+
+        text.setAttribute("text-anchor", "middle");
+
+        text.setAttribute("fill", "#000");
+
+        text.setAttribute("font-size", "18");
+
+        text.setAttribute("font-weight", "bold");
+
+        text.textContent = points[i].num;
+
+        svg.appendChild(text);
+
+      }
+
+    }
+
+    async function connectSerial() {
+
+      try {
+
+        port = await navigator.serial.requestPort();
+
+        await port.open({ baudRate: 115200 });
+
+        document.getElementById('aiMsg').innerHTML = "✅ Connected! Press SELECT button to move to next point.";
+
+        drawPath();
+
+        readSerial();
+
+      } catch (err) {
+
+        alert("Connection failed. Make sure Arduino is plugged in and Serial Monitor is closed.");
+
+      }
+
+    }
+
+    async function readSerial() {
+
+      const reader = port.readable.getReader();
+
+      const decoder = new TextDecoder();
+
+      while (true) {
+
+        const { value } = await reader.read();
+
+        const text = decoder.decode(value);
+
+        const lines = text.split('\n');
+
+        lines.forEach(line => {
+
+          if (!line.trim()) return;
+
+          const parts = line.trim().split('|');
+
+          if (parts[0] === "AI") {
+
+            document.getElementById('aiMsg').innerHTML = parts[1];
+
+          } else if (parts[0] === "GAME") {
+
+            currentStep = parseInt(parts[2]);
+
+            const sc = parseInt(parts[3]);
+
+            document.getElementById('status').innerHTML = `Step ${currentStep} / 6 | Score: ${sc}`;
+
+            drawPath();
+
+          }
+
+        });
+
+      }
+
+    }
+
+    window.onload = drawPath;
+
+  </script>
+
+</body>
+
+</html> 
